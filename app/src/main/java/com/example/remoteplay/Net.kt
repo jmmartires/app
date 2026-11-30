@@ -1,0 +1,108 @@
+package com.example.remoteplay
+
+import android.content.Context
+import android.net.wifi.WifiManager
+import java.io.BufferedOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.SocketTimeoutException
+
+/** Small helpers shared by the controller and the receiver. */
+object Net {
+    const val TCP_PORT = 8765
+    const val UDP_PORT = 8766
+
+    data class Found(val id: String, val name: String, val ip: String)
+
+    /** Reads one text line (up to '\n') without buffering past it, so binary data can follow. */
+    fun readLine(inp: InputStream): String? {
+        val sb = StringBuilder()
+        while (true) {
+            val b = inp.read()
+            if (b == -1) return if (sb.isEmpty()) null else sb.toString()
+            if (b == '\n'.code) return sb.toString()
+            if (b != '\r'.code) sb.append(b.toChar())
+            if (sb.length > 512) return null
+        }
+    }
+
+    /** Sends one command line (plus optional binary payload) and returns the one-line reply. */
+    fun talk(
+        ip: String,
+        line: String,
+        payload: ((OutputStream) -> Unit)? = null,
+        readTimeout: Int = 5000
+    ): String {
+        Socket().use { s ->
+            s.connect(InetSocketAddress(ip, TCP_PORT), 2000)
+            s.soTimeout = readTimeout
+            val out = BufferedOutputStream(s.getOutputStream())
+            out.write((line + "\n").toByteArray())
+            payload?.invoke(out)
+            out.flush()
+            return readLine(s.getInputStream()) ?: "NO_REPLY"
+        }
+    }
+
+    private fun subnetBroadcast(ctx: Context): InetAddress? {
+        return try {
+            val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            @Suppress("DEPRECATION")
+            val d = wm.dhcpInfo
+            if (d.ipAddress == 0 || d.netmask == 0) return null
+            val b = (d.ipAddress and d.netmask) or d.netmask.inv()
+            val bytes = ByteArray(4) { i -> ((b shr (8 * i)) and 0xff).toByte() }
+            InetAddress.getByAddress(bytes)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Shouts "who is there?" on the Wi-Fi and collects answers from receivers for a moment. */
+    fun discover(ctx: Context, timeoutMs: Int): List<Found> {
+        val found = LinkedHashMap<String, Found>()
+        try {
+            DatagramSocket().use { s ->
+                s.broadcast = true
+                s.soTimeout = 400
+                val msg = "REMOTEPLAY_WHO".toByteArray()
+                val targets = listOfNotNull(
+                    subnetBroadcast(ctx),
+                    InetAddress.getByName("255.255.255.255")
+                )
+                repeat(2) {
+                    for (t in targets) {
+                        try {
+                            s.send(DatagramPacket(msg, msg.size, t, UDP_PORT))
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+                val end = System.currentTimeMillis() + timeoutMs
+                val buf = ByteArray(256)
+                while (System.currentTimeMillis() < end) {
+                    try {
+                        val p = DatagramPacket(buf, buf.size)
+                        s.receive(p)
+                        val text = String(p.data, 0, p.length).trim()
+                        if (text.startsWith("REMOTEPLAY_HERE ")) {
+                            val parts = text.split(" ", limit = 3)
+                            val ip = p.address.hostAddress
+                            if (parts.size >= 3 && ip != null) {
+                                found[parts[1]] = Found(parts[1], parts[2], ip)
+                            }
+                        }
+                    } catch (_: SocketTimeoutException) {
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return found.values.toList()
+    }
+}
