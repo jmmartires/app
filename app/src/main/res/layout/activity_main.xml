@@ -94,6 +94,13 @@
                 android:layout_marginTop="8dp"
                 android:text="3. Start receiver" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAccess"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="4. Allow phone control (close apps / lock)" />
+
             <TextView
                 android:id="@+id/tvReceiverStatus"
                 android:layout_width="match_parent"
@@ -146,6 +153,20 @@
                 android:layout_marginTop="12dp"
                 android:text="STOP"
                 android:textSize="22sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCloseApps"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Close all apps on that phone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSleep"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Close all apps and lock that phone" />
 
             <TextView
                 android:id="@+id/tvStatus"

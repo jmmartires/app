@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_control_description">Lets your controller phone close all recent apps and lock this phone. It only acts when you press those buttons on your own paired phone.</string>
+</resources>

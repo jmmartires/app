@@ -112,6 +112,11 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.btnPlay).setOnClickListener { runCommand("PLAY") }
         findViewById<View>(R.id.btnStop).setOnClickListener { runCommand("STOP") }
+        findViewById<View>(R.id.btnCloseApps).setOnClickListener { runCommand("CLOSEAPPS") }
+        findViewById<View>(R.id.btnSleep).setOnClickListener { runCommand("SLEEP") }
+        findViewById<View>(R.id.btnAccess).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
 
         setMode(prefs.getString("mode", "controller") ?: "controller")
     }
@@ -156,6 +161,11 @@ class MainActivity : AppCompatActivity() {
             )
             if (!Settings.canDrawOverlays(this@MainActivity)) {
                 append("\nOverlay permission missing: the app can't open by itself. Sound will still play.")
+            }
+            if (PhoneControlService.instance == null) {
+                append("\nPhone control is off: the controller can't close apps or lock this phone yet.")
+            } else {
+                append("\nPhone control is on.")
             }
         }
 
@@ -268,8 +278,14 @@ class MainActivity : AppCompatActivity() {
         Thread {
             val r = command("$cmd $pin")
             val msg = when {
-                r.startsWith("OK") ->
-                    if (cmd == "PLAY") "Playing on the other phone." else "Stopped."
+                r.startsWith("OK") -> when (cmd) {
+                    "PLAY" -> "Playing on the other phone."
+                    "CLOSEAPPS" -> "Closing all apps on the other phone."
+                    "SLEEP" -> "Closing all apps and locking the other phone."
+                    else -> "Stopped."
+                }
+                r == "NO_ACCESS" ->
+                    "Phone control is off on the other phone. There, open the app, tap \"This phone plays\", tap \"Allow phone control\" and switch it on."
                 r == "NO_VIDEO" -> "That phone has no video yet. Tap \"Send a video to that phone\"."
                 r == "BAD_PIN" -> "The PIN no longer matches. Pair again."
                 r == "UNREACHABLE" ->

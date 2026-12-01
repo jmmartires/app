@@ -298,6 +298,19 @@ class ReceiverService : Service() {
                     main.post { stopPlayback() }
                     reply("OK")
                 }
+                "CLOSEAPPS", "SLEEP" -> {
+                    val svc = PhoneControlService.instance
+                    if (svc == null) {
+                        reply("NO_ACCESS")
+                    } else {
+                        reply("OK")
+                        val lock = cmd == "SLEEP"
+                        main.post {
+                            stopPlayback()
+                            svc.closeAllApps(lock)
+                        }
+                    }
+                }
                 "UPLOAD" -> {
                     val size = parts.getOrNull(2)?.toLongOrNull()
                     if (size == null || size <= 0) {
