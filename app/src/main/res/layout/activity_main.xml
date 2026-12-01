@@ -132,6 +132,13 @@
                 android:text="Find and pair a phone" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnManual"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Can't find it? Type its IP address" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSendVideo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

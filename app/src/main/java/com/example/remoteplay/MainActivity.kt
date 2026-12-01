@@ -103,6 +103,7 @@ class MainActivity : AppCompatActivity() {
 
         // --- controller side ---
         findViewById<View>(R.id.btnFind).setOnClickListener { findPhones() }
+        findViewById<View>(R.id.btnManual).setOnClickListener { askManual() }
         findViewById<View>(R.id.btnSendVideo).setOnClickListener {
             if (prefs.getString("paired_pin", null) == null) {
                 tvStatus.text = "Pair a phone first."
@@ -179,8 +180,56 @@ class MainActivity : AppCompatActivity() {
     private fun findPhones() {
         tvStatus.text = "Looking for phones on this Wi-Fi..."
         Thread {
-            val list = Net.discover(this, 2500)
+            var list = Net.discover(this, 2500)
+            if (list.isEmpty()) {
+                runOnUiThread { tvStatus.text = "Still looking (checking every address on this Wi-Fi)..." }
+                list = Net.scan(this)
+            }
             runOnUiThread { showPicker(list) }
+        }.start()
+    }
+
+    private fun askManual() {
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(48, 16, 48, 0)
+        }
+        val ipInput = EditText(this).apply {
+            hint = "IP shown on the playing phone, e.g. 192.168.1.23"
+            inputType = InputType.TYPE_CLASS_PHONE
+        }
+        val pinInput = EditText(this).apply {
+            hint = "Pairing PIN shown on that phone"
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }
+        box.addView(ipInput)
+        box.addView(pinInput)
+        AlertDialog.Builder(this)
+            .setTitle("Pair by IP address")
+            .setView(box)
+            .setPositiveButton("Pair") { _, _ ->
+                pairManual(ipInput.text.toString().trim(), pinInput.text.toString().trim())
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun pairManual(ip: String, pin: String) {
+        if (ip.isEmpty() || pin.isEmpty()) {
+            tvStatus.text = "Enter both the IP address and the PIN."
+            return
+        }
+        tvStatus.text = "Connecting to $ip..."
+        Thread {
+            val found = Net.hello(ip)
+            runOnUiThread {
+                if (found == null) {
+                    tvStatus.text = "Couldn't reach $ip. Check the IP on the playing phone, that its " +
+                        "receiver is running, and that both phones use the same Wi-Fi."
+                } else {
+                    pair(found, pin)
+                }
+            }
         }.start()
     }
 

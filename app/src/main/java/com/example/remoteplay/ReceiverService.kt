@@ -278,6 +278,10 @@ class ReceiverService : Service() {
             val parts = header.trim().split(" ")
             val cmd = parts.getOrNull(0)
             val pin = parts.getOrNull(1)
+            if (cmd == "HELLO") {
+                reply("HERE ${deviceId()} ${deviceName()}")
+                return
+            }
             val saved = prefs().getString("pin", "") ?: ""
             if (saved.isEmpty() || pin != saved) {
                 reply("BAD_PIN")

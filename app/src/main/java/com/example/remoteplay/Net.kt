@@ -63,6 +63,48 @@ object Net {
         }
     }
 
+    /** Asks one address "HELLO"; a receiver answers "HERE id name" without needing the PIN. */
+    fun hello(ip: String, connectTimeout: Int = 2000): Found? {
+        return try {
+            Socket().use { s ->
+                s.connect(InetSocketAddress(ip, TCP_PORT), connectTimeout)
+                s.soTimeout = 1500
+                s.getOutputStream().apply { write("HELLO\n".toByteArray()); flush() }
+                val r = readLine(s.getInputStream()) ?: return null
+                val p = r.split(" ", limit = 3)
+                if (p.size >= 3 && p[0] == "HERE") Found(p[1], p[2], ip) else null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Backup search: tries every address on this Wi-Fi (x.x.x.1 to x.x.x.254) one by one. */
+    fun scan(ctx: Context): List<Found> {
+        val base = try {
+            val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            @Suppress("DEPRECATION")
+            val ip = wm.dhcpInfo.ipAddress
+            if (ip == 0) null else "${ip and 0xff}.${(ip shr 8) and 0xff}.${(ip shr 16) and 0xff}"
+        } catch (e: Exception) {
+            null
+        } ?: return emptyList()
+
+        val found = java.util.Collections.synchronizedList(mutableListOf<Found>())
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(64)
+        for (i in 1..254) {
+            pool.execute {
+                hello("$base.$i", 400)?.let { found.add(it) }
+            }
+        }
+        pool.shutdown()
+        try {
+            pool.awaitTermination(12, java.util.concurrent.TimeUnit.SECONDS)
+        } catch (_: Exception) {
+        }
+        return found.toList()
+    }
+
     /** Shouts "who is there?" on the Wi-Fi and collects answers from receivers for a moment. */
     fun discover(ctx: Context, timeoutMs: Int): List<Found> {
         val found = LinkedHashMap<String, Found>()
