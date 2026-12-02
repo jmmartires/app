@@ -17,7 +17,14 @@ object Net {
     const val TCP_PORT = 8765
     const val UDP_PORT = 8766
 
-    data class Found(val id: String, val name: String, val ip: String)
+    /** The version of this app. Receivers report it, so controllers can tell older apps apart. */
+    const val APP_VERSION = 5
+
+    /**
+     * A phone that answered. [version] is the app version on it (0 = not known yet).
+     * [id] is empty for very old apps that can't tell us their id.
+     */
+    data class Found(val id: String, val name: String, val ip: String, val version: Int = 0)
 
     /** Reads one text line (up to '\n') without buffering past it, so binary data can follow. */
     fun readLine(inp: InputStream): String? {
@@ -63,20 +70,49 @@ object Net {
         }
     }
 
-    /** Asks one address "HELLO"; a receiver answers "HERE id name" without needing the PIN. */
-    fun hello(ip: String, connectTimeout: Int = 2000): Found? {
+    /** Asks a receiver which app version it runs. Returns 0 if it doesn't say. */
+    private fun askVersion(ip: String, connectTimeout: Int): Int {
         return try {
             Socket().use { s ->
                 s.connect(InetSocketAddress(ip, TCP_PORT), connectTimeout)
                 s.soTimeout = 1500
+                s.getOutputStream().apply { write("VERSION\n".toByteArray()); flush() }
+                val r = readLine(s.getInputStream())
+                if (r != null && r.startsWith("VERSION ")) r.substring(8).trim().toIntOrNull() ?: 0 else 0
+            }
+        } catch (e: Exception) {
+            0
+        }
+    }
+
+    /**
+     * Asks one address "HELLO". A current receiver answers "HERE id name" without needing the PIN.
+     * Older versions of the app don't know HELLO but still answer with an error line, which is
+     * enough to tell that a Remote Play receiver is there:
+     *   BAD_PIN      -> an earlier pairing version (can still PLAY / STOP / UPLOAD)
+     *   BAD_REQUEST  -> the very first version (can only PLAY / STOP)
+     */
+    fun hello(ip: String, connectTimeout: Int = 2000): Found? {
+        val reply: String? = try {
+            Socket().use { s ->
+                s.connect(InetSocketAddress(ip, TCP_PORT), connectTimeout)
+                s.soTimeout = 1500
                 s.getOutputStream().apply { write("HELLO\n".toByteArray()); flush() }
-                val r = readLine(s.getInputStream()) ?: return null
-                val p = r.split(" ", limit = 3)
-                if (p.size >= 3 && p[0] == "HERE") Found(p[1], p[2], ip) else null
+                readLine(s.getInputStream())
             }
         } catch (e: Exception) {
             null
         }
+        if (reply == null) return null
+
+        val p = reply.split(" ", limit = 3)
+        if (p.size >= 3 && p[0] == "HERE") {
+            val v = askVersion(ip, connectTimeout)
+            return Found(p[1], p[2], ip, if (v > 0) v else 4)
+        }
+        if (reply == "BAD_PIN") return Found("", "Older app version", ip, 3)
+        if (reply == "BAD_REQUEST") return Found("", "Very old app version", ip, 1)
+        return null
     }
 
     /** Backup search: tries every address on this Wi-Fi (x.x.x.1 to x.x.x.254) one by one. */

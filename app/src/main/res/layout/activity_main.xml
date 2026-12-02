@@ -61,6 +61,13 @@
                 android:textSize="22sp"
                 android:textStyle="bold" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnChangePin"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Change PIN" />
+
             <TextView
                 android:id="@+id/tvIp"
                 android:layout_width="match_parent"
@@ -118,32 +125,46 @@
             android:visibility="gone">
 
             <TextView
-                android:id="@+id/tvPaired"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:text="Your phones"
                 android:textSize="18sp"
                 android:textStyle="bold" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnFind"
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Tick the phones to control. If none are ticked, the buttons below apply to all of them. Long-press a phone to edit or remove it."
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:id="@+id/deviceList"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Find and pair a phone" />
+                android:orientation="vertical" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnManual"
+                android:id="@+id/btnAddDevice"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Can't find it? Type its IP address" />
+                android:text="Add a phone (name, IP, PIN)" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnFind"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Search the Wi-Fi for phones" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSendVideo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="Send a video to that phone" />
+                android:layout_marginTop="16dp"
+                android:text="Send a video (built-in or your own)" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnPlay"
@@ -166,14 +187,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:text="Close all apps on that phone" />
+                android:text="Close all apps" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSleep"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Close all apps and lock that phone" />
+                android:text="Close all apps and lock" />
 
             <TextView
                 android:id="@+id/tvStatus"

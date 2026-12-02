@@ -42,6 +42,7 @@ class ReceiverService : Service() {
         const val ACTION_QUIT = "com.example.remoteplay.QUIT"
         const val ACTION_STOP_PLAYBACK = "com.example.remoteplay.STOP_PLAYBACK"
         const val KEY_ENABLED = "receiver_enabled"
+        const val DEFAULT_VIDEO = "default_video.mp4"
         private const val CHANNEL_ID = "receiver"
         private const val ALERT_CHANNEL = "alert"
         private const val NOTIF_ID = 1
@@ -69,6 +70,19 @@ class ReceiverService : Service() {
         getSharedPreferences("remoteplay", Context.MODE_PRIVATE)
 
     private fun videoFile() = File(filesDir, "video.mp4")
+
+    /** Uses the video that ships inside the app when no video has been sent yet. */
+    private fun copyDefaultVideo(): Boolean {
+        return try {
+            val tmp = File(filesDir, "video.tmp")
+            assets.open(DEFAULT_VIDEO).use { inp ->
+                FileOutputStream(tmp).use { inp.copyTo(it) }
+            }
+            tmp.renameTo(videoFile())
+        } catch (e: Exception) {
+            false
+        }
+    }
 
     private fun deviceId(): String = prefs().getString("device_id", null)
         ?: UUID.randomUUID().toString().replace("-", "").take(12).also {
@@ -278,6 +292,10 @@ class ReceiverService : Service() {
             val parts = header.trim().split(" ")
             val cmd = parts.getOrNull(0)
             val pin = parts.getOrNull(1)
+            if (cmd == "VERSION") {
+                reply("VERSION ${Net.APP_VERSION}")
+                return
+            }
             if (cmd == "HELLO") {
                 reply("HERE ${deviceId()} ${deviceName()}")
                 return
@@ -291,7 +309,7 @@ class ReceiverService : Service() {
             when (cmd) {
                 "PING" -> reply("OK ${deviceId()} ${deviceName()}")
                 "PLAY" -> {
-                    if (!videoFile().exists()) {
+                    if (!videoFile().exists() && !copyDefaultVideo()) {
                         reply("NO_VIDEO")
                     } else {
                         main.post { startPlayback() }
